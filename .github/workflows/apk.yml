@@ -1,0 +1,45 @@
+name: apk
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache buildozer
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: bz-${{ hashFiles('buildozer.spec') }}
+
+      - name: Compilar APK
+        run: |
+          docker run --rm             -v "$PWD":/home/user/hostcwd             -v "$HOME/.buildozer":/home/user/.buildozer             kivy/buildozer -v android debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultron-apk
+          path: bin/*.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ultron-apk
+          path: .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: "*.apk"
